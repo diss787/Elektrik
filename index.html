@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Конструктор электрощита + ИИ</title>
+<script src="https://telegram.org"></script>
+<style>
+  body { font-family: sans-serif; background: #1e1e24; color: #fff; margin: 0; padding: 15px; }
+  h2 { margin-top: 0; font-size: 18px; color: #f5a623; }
+  .ai-box { background: #2b2b36; padding: 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid #444; }
+  input { width: 100%; padding: 10px; border-radius: 6px; border: none; margin-bottom: 10px; box-sizing: border-box; font-size: 14px; }
+  button { background: #28a745; color: white; border: none; padding: 10px 15px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; font-size: 14px; }
+  button.secondary { background: #3a3a48; margin-top: 8px; }
+  .din-rail { background: #333; border-top: 6px solid #888; border-bottom: 6px solid #888; min-height: 110px; padding: 10px; display: flex; flex-wrap: wrap; gap: 6px; border-radius: 6px; margin-bottom: 15px; align-items: center; }
+  .module { background: #e8e8e8; color: #111; border-radius: 4px; padding: 6px; text-align: center; font-size: 11px; font-weight: bold; border: 1px solid #999; position: relative; user-select: none; }
+  .m-1p { width: 38px; height: 85px; }
+  .m-2p { width: 76px; height: 85px; background: #dce8ff; }
+  .m-rcd { width: 76px; height: 85px; background: #ffe4d6; }
+  .switch { background: #222; color: #fff; padding: 2px 4px; border-radius: 3px; margin: 6px 0; font-size: 10px; }
+  .on { background: #d9534f; }
+  .spec { background: #2b2b36; padding: 12px; border-radius: 10px; font-size: 13px; }
+  .del { position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 16px; height: 16px; font-size: 10px; line-height: 16px; cursor: pointer; }
+</style>
+</head>
+<body>
+
+  <h2>⚡ ИИ-Конструктор Щита (MVP)</h2>
+
+  <div class="ai-box">
+    <input type="text" id="prompt" placeholder="Например: однушка, плита, стиралка, свет...">
+    <button onclick="runAI()">🤖 Собрать щит с ИИ-электриком</button>
+    <button class="secondary" onclick="addModule('m-1p', 'C16', 'Розетки')">+ Автомат 1P (C16)</button>
+    <button class="secondary" onclick="addModule('m-rcd', '40A 30mA', 'УЗО')">+ УЗО 2P (30мА)</button>
+  </div>
+
+  <div><strong>DIN-рейка (нажми × чтобы удалить):</strong></div>
+  <div class="din-rail" id="rail"></div>
+
+  <div class="spec" id="spec">Список модулей пуст.</div>
+
+<script>
+  const tg = window.Telegram.WebApp;
+  tg.expand();
+
+  let modules = [];
+
+  function render() {
+    const rail = document.getElementById('rail');
+    rail.innerHTML = '';
+    modules.forEach((m, i) => {
+      rail.innerHTML += `
+        <div class="module ${m.type}">
+          <div class="del" onclick="removeModule(${i})">×</div>
+          <div>${m.rating}</div>
+          <div class="switch on">ВКЛ</div>
+          <div>${m.label}</div>
+        </div>`;
+    });
+    updateSpec();
+  }
+
+  function addModule(type, rating, label) {
+    modules.push({ type, rating, label });
+    render();
+  }
+
+  function removeModule(index) {
+    modules.splice(index, 1);
+    render();
+  }
+
+  function runAI() {
+    const text = document.getElementById('prompt').value.toLowerCase();
+    modules = [
+      { type: 'm-2p', rating: 'C40', label: 'Ввод' },
+      { type: 'm-2p', rating: '63A', label: 'Реле напр.' }
+    ];
+    if (text.includes('плит') || text.includes('вароч')) {
+      modules.push({ type: 'm-2p', rating: 'C32', label: 'Плита' });
+    }
+    if (text.includes('стирал') || text.includes('ванн') || text.includes('бойлер')) {
+      modules.push({ type: 'm-rcd', rating: '25A 10mA', label: 'УЗО Мокрая' });
+      modules.push({ type: 'm-1p', rating: 'C16', label: 'Стиралка' });
+    }
+    modules.push({ type: 'm-rcd', rating: '40A 30mA', label: 'УЗО Группа' });
+    modules.push({ type: 'm-1p', rating: 'C16', label: 'Розетки' });
+    modules.push({ type: 'm-1p', rating: 'C10', label: 'Свет' });
+    render();
+  }
+
+  function updateSpec() {
+    const spec = document.getElementById('spec');
+    if (!modules.length) { spec.innerHTML = 'Список модулей пуст.'; return; }
+    let totalModules = modules.reduce((acc, m) => acc + (m.type === 'm-1p' ? 1 : 2), 0);
+    spec.innerHTML = `<strong>Спецификация (${totalModules} мод.):</strong><br>` +
+      modules.map((m, i) => `${i+1}. ${m.label} — <b>${m.rating}</b>`).join('<br>');
+  }
+</script>
+</body>
+</html>
